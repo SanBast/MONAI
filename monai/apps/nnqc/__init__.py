@@ -4,19 +4,13 @@ A trained nnQC model reconstructs a *correct* segmentation mask from a
 *corrupted* one, conditioned on the underlying CT/MR scan. The Dice between the
 input mask and the reconstruction is the QC signal.
 
-Quick start (notebook)::
+Quick start::
 
     from monai.apps import nnqc
     nnqc.train_autoencoder(task="prostate", epochs=500, lr=5e-5)
     nnqc.train_diffusion(task="prostate", epochs=4000, lr=2.5e-5,
                          scheduler="cosine", warmup_dice_epochs=100)
     nnqc.evaluate(task="prostate", num_steps=5)
-
-Quick start (CLI)::
-
-    nnqc train-autoencoder --task prostate --epochs 500
-    nnqc train-diffusion   --task prostate --epochs 4000 --scheduler cosine
-    nnqc evaluate          --task prostate --num-steps 5
 """
 from __future__ import annotations
 
@@ -56,7 +50,7 @@ def __getattr__(name: str):
     if name in _LAZY:
         module_name, attr = _LAZY[name]
         return getattr(import_module(module_name), attr)
-    raise AttributeError(f"module 'nnqc' has no attribute {name!r}")
+    raise AttributeError(f"module 'monai.apps.nnqc' has no attribute {name!r}")
 
 
 def __dir__():

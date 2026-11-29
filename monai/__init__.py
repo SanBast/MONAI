@@ -95,6 +95,7 @@ excludes = "|".join(
         "(.*(__main__)$)",
         "(.*(video_dataset)$)",
         "(.*(nnunet).*$)",
+        "(.*(nnqc).*$)",  # needs open_clip (UniMedCLIP fork), cv2, tensorboard: import monai.apps.nnqc explicitly
     ]
 )
 
