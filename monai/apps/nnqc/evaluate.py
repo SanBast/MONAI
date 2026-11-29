@@ -17,6 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import torch
 import torch.nn.functional as F
+from monai.inferers import LatentDiffusionInferer
 from monai.networks.schedulers import DDIMScheduler
 from monai.transforms import AsDiscrete as OHE
 from monai.utils import first, set_determinism
@@ -146,6 +147,7 @@ def evaluate(
         beta_end=cfg.NoiseScheduler["beta_end"],
         clip_sample=cfg.NoiseScheduler["clip_sample"],
     )
+    inferer = LatentDiffusionInferer(scheduler, scale_factor=scale_factor)
 
     logged = 0
     for vol_idx, batch in enumerate(val_loader):
@@ -184,11 +186,9 @@ def evaluate(
                                          mode="area" if onehot else "nearest")
             z_t = torch.randn(z_enc.shape, device=dev, dtype=z_enc.dtype)
             scheduler.set_timesteps(num_steps)
-            for t in scheduler.timesteps:
-                t_b = torch.full((z_t.shape[0],), int(t.item()), device=dev, dtype=torch.long)
-                eps = unet(torch.cat([z_t, mask_resized], dim=1), timesteps=t_b, context=c)
-                z_t = scheduler.step(eps, t, z_t)[0]
-            sampled = autoencoder.decode_stage_2_outputs(z_t / scale_factor)
+            sampled = inferer.sample(input_noise=z_t, autoencoder_model=autoencoder, diffusion_model=unet,
+                                     conditioning=c, mode="crossattn", verbose=False,
+                                     concat_conditioning=mask_resized)
 
         fig, axes = plt.subplots(3, 4, figsize=(12, 9))
         for row, (name, idx) in enumerate(picks):

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import torch
 import torch.nn.functional as F
-from monai.inferers import LatentDiffusionInferer
+from monai.inferers import DiffusionInferer, LatentDiffusionInferer
 from monai.losses import PatchAdversarialLoss, PerceptualLoss
 from monai.losses.dice import DiceCELoss, GeneralizedDiceLoss
 from monai.networks.nets import PatchDiscriminator
@@ -586,6 +586,8 @@ def _run_diffusion(cfg, *, gpus, device, seed):
         unet = DDP(unet, device_ids=[device], output_device=rank, find_unused_parameters=True)
 
     inferer = LatentDiffusionInferer(scheduler, scale_factor=scale_factor)
+    # nnQC encodes the masks itself, in fp32 (see _ae_fp32), so the noise step works on that latent directly
+    latent_inferer = DiffusionInferer(scheduler)
 
     for name, param in xa.named_parameters():
         param.requires_grad = not (name.startswith("unimedclip") or name.startswith("tokenizer"))
@@ -749,12 +751,14 @@ def _run_diffusion(cfg, *, gpus, device, seed):
                                               (images.shape[0],), device=device).long()
                     ae = autoencoder.module if ddp_bool else autoencoder
                     z_enc = _ae_fp32(ae.encode_stage_2_inputs, images) * scale_factor
-                    noisy_z = scheduler.add_noise(original_samples=z_enc, noise=true_noise, timesteps=timesteps)
-                    noise_pred = unet(torch.cat([noisy_z, mask_resized], dim=1), timesteps=timesteps, context=c)
+                    noise_pred = latent_inferer(inputs=z_enc, diffusion_model=unet, noise=true_noise,
+                                                timesteps=timesteps, condition=c, mode="crossattn",
+                                                concat_condition=mask_resized)
                     vl1 = F.mse_loss(noise_pred.float(), true_noise.float())
                     vl_b = vl_b + vl1
                     vl1_b = vl1_b + vl1.detach()
                     if epoch >= warmup_dice_epochs:
+                        noisy_z = scheduler.add_noise(original_samples=z_enc, noise=true_noise, timesteps=timesteps)
                         alpha_prod = scheduler.alphas_cumprod[timesteps].view(-1, 1, 1, 1).to(device)
                         x0 = (noisy_z - (1 - alpha_prod).sqrt() * noise_pred) / alpha_prod.sqrt()
                         decoded = _ae_fp32(ae.decode_stage_2_outputs, x0 / scale_factor)
@@ -821,11 +825,13 @@ def _run_diffusion(cfg, *, gpus, device, seed):
                 ae = autoencoder.module if ddp_bool else autoencoder
                 with torch.no_grad():
                     z_enc = _ae_fp32(ae.encode_stage_2_inputs, images) * scale_factor
-                noisy_z = scheduler.add_noise(original_samples=z_enc, noise=true_noise, timesteps=timesteps)
-                noise_pred = unet(torch.cat([noisy_z, mask_resized], dim=1), timesteps=timesteps, context=c)
+                noise_pred = latent_inferer(inputs=z_enc, diffusion_model=unet, noise=true_noise,
+                                            timesteps=timesteps, condition=c, mode="crossattn",
+                                            concat_condition=mask_resized)
                 loss_1 = F.mse_loss(noise_pred.float(), true_noise.float())
                 loss = loss_1
                 if epoch >= warmup_dice_epochs:
+                    noisy_z = scheduler.add_noise(original_samples=z_enc, noise=true_noise, timesteps=timesteps)
                     alpha_prod = scheduler.alphas_cumprod[timesteps].view(-1, 1, 1, 1).to(device)
                     x0 = (noisy_z - (1 - alpha_prod).sqrt() * noise_pred) / alpha_prod.sqrt()
                     seg_pred = _ae_fp32(ae.decode_stage_2_outputs, x0 / scale_factor)
