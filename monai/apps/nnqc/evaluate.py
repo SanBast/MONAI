@@ -25,16 +25,18 @@ from torch.utils.tensorboard import SummaryWriter
 
 from monai.apps.nnqc.config import resolve_config
 from monai.apps.nnqc.corruptions import corrupt_ohe_masks_v2
-from monai.apps.nnqc.utils import (
+from monai.apps.nnqc.data import (
     compute_spacing,
+    prepare_general_dataloader,
+    prepare_msd_dataloader,
+)
+from monai.apps.nnqc.utils import (
     define_instance,
     load_scale_factor,
     onehot_conditioning_enabled,
-    prepare_general_dataloader,
-    prepare_msd_dataloader,
     resolve_torch_device,
 )
-from monai.apps.nnqc.xa import CLIPCrossAttentionGrid
+from monai.apps.nnqc.conditioning import CLIPCrossAttentionGrid
 
 
 def evaluate(

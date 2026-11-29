@@ -34,17 +34,19 @@ from torch.utils.tensorboard import SummaryWriter
 
 from monai.apps.nnqc.config import resolve_config
 from monai.apps.nnqc.corruptions import corrupt_ohe_masks_v2, scaled_config
-from monai.apps.nnqc.utils import (
-    KL_loss,
+from monai.apps.nnqc.data import (
     compute_spacing,
-    define_instance,
-    onehot_conditioning_enabled,
     prepare_general_dataloader,
     prepare_msd_dataloader,
+)
+from monai.apps.nnqc.losses import KL_loss
+from monai.apps.nnqc.utils import (
+    define_instance,
+    onehot_conditioning_enabled,
     setup_ddp,
 )
 from monai.apps.nnqc.visualize import visualize_2d_image
-from monai.apps.nnqc.xa import CLIPCrossAttentionGrid
+from monai.apps.nnqc.conditioning import CLIPCrossAttentionGrid
 
 
 class EMA:

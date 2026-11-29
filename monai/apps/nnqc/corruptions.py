@@ -13,7 +13,7 @@ NOT the rectangular / axis-aligned holes produced by the old
 
 Public API:
     corrupt_ohe_masks_v2(ohe_masks, corruption_prob=1.0, config=None)
-        Drop-in replacement for `utils.corrupt_ohe_masks`. Takes a one-hot
+        Drop-in replacement for `corruptions_v1.corrupt_ohe_masks`. Takes a one-hot
         tensor [B, C, H, W] and returns a corrupted one-hot tensor of the
         same shape, device and dtype.
 """
@@ -299,7 +299,7 @@ def corrupt_binary_2d(mask, config=None):
 
 
 # ---------------------------------------------------------------------------
-# Public wrapper - multi-class one-hot, drop-in for utils.corrupt_ohe_masks
+# Public wrapper - multi-class one-hot, drop-in for corruptions_v1.corrupt_ohe_masks
 # ---------------------------------------------------------------------------
 
 def corrupt_ohe_masks_v2(ohe_masks, corruption_prob=1.0, config=None):

@@ -46,7 +46,7 @@ from monai.apps.nnqc.utils import (
     onehot_conditioning_enabled,
     resolve_torch_device,
 )
-from monai.apps.nnqc.xa import CLIPCrossAttentionGrid
+from monai.apps.nnqc.conditioning import CLIPCrossAttentionGrid
 
 
 @dataclass
