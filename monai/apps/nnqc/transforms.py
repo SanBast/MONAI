@@ -15,8 +15,7 @@
 
 import torch
 import torch
-import numpy as np
-from monai.transforms import MapTransform, Transform
+from monai.transforms import Transform
 from monai.config import KeysCollection
 from typing import Dict, Hashable, Mapping, Optional
 
@@ -149,115 +148,4 @@ class CropAroundNonZerod_Advanced(Transform):
             slices[tensor_axis] = slice(start_idx, end_idx)
             d[key] = tensor[tuple(slices)]
         
-        return d
-
-
-class SelectRandomOrganChanneld(MapTransform):
-    """
-    Takes a multi-channel One-Hot Encoded (OHE) mask [C, H, W, D] and selects
-    a single, non-background channel that contains a positive label.
-    
-    Returns a binary mask [1, H, W, D] for the selected organ.
-    
-    Args:
-        keys: Keys of the OHE mask to transform.
-        label_key: The key to store the selected class index (for conditioning).
-        allow_background: If True, allows selecting the background 
-                          channel (index 0) as a valid "organ".
-    """
-    def __init__(self, keys: KeysCollection, label_key: str = "label_class_index", allow_background: bool = False) -> None:
-        super().__init__(keys)
-        self.allow_background = allow_background
-        self.label_key = label_key
-
-    def __call__(self, data: Mapping[Hashable, torch.Tensor]) -> Dict[Hashable, torch.Tensor]:
-        d = dict(data)
-        for key in self.keys:
-            ohe_mask = d[key] # Shape [C, H, W, D]
-            
-            # Determine which channels are present
-            channel_sums = torch.sum(ohe_mask, dim=(1, 2, 3))
-            
-            if self.allow_background:
-                present_channels = torch.where(channel_sums > 0)[0]
-            else:
-                # Only consider foreground (organ) channels [1:]
-                present_channels = torch.where(channel_sums[1:] > 0)[0] + 1
-            
-            if len(present_channels) > 0:
-                # Randomly select one
-                selected_channel_idx = present_channels[
-                    torch.randint(len(present_channels), (1,))
-                ].item()
-            else:
-                # Fall back to background if no foreground organs are present
-                selected_channel_idx = 0
-
-            # Get the selected channel and add a channel dim
-            # [C, H, W, D] -> [H, W, D] -> [1, H, W, D]
-            d[key] = ohe_mask[selected_channel_idx].unsqueeze(0) 
-            
-            # Store the selected index for conditioning
-            d[self.label_key] = torch.tensor(selected_channel_idx, dtype=torch.long)
-            
-        return d
-
-
-class LoadNumpyd(MapTransform):
-    """
-    Dictionary-based transform to load a NumPy array from a file.
-    """
-    def __init__(
-        self,
-        keys: KeysCollection,
-        allow_missing_keys: bool = False
-    ):
-        super().__init__(keys, allow_missing_keys)
-
-    def __call__(self, data: Mapping[Hashable, any]) -> Dict[Hashable, any]:
-        d = dict(data)
-        for key in self.keys:
-            if key not in d:
-                if self.allow_missing_keys:
-                    continue
-                else:
-                    raise KeyError(f"Key '{key}' not found in data.")
-
-            file_path = d[key]
-            if file_path is None:
-                 raise FileNotFoundError(f"File path for key '{key}' was None.")
-
-            try:
-                np_data = np.load(file_path)
-                d[key] = torch.from_numpy(np_data).float()
-            except Exception as e:
-                raise IOError(f"Could not load numpy file {file_path} for key '{key}'.") from e
-        
-        return d
-
-
-class MapLabelsToTextd(MapTransform):
-    """
-    Dictionary-based transform to map a class index to a text string.
-    """
-    def __init__(
-        self,
-        keys: KeysCollection,
-        label_map: Dict[int, str],
-        allow_missing_keys: bool = False
-    ):
-        super().__init__(keys, allow_missing_keys)
-        # Convert string keys from JSON to int
-        self.label_map = {int(k): v for k, v in label_map.items()}
-
-    def __call__(self, data: Mapping[Hashable, any]) -> Dict[Hashable, any]:
-        d = dict(data)
-        for key in self.keys:
-            class_index = d[key].item() # Expects a 0-dim tensor
-            if class_index not in self.label_map:
-                # Fallback to background if class index is not in map
-                print(f"Warning: Class index {class_index} not found in label_map. Defaulting to 'background'.")
-                class_index = 0
-                
-            d[key + "_text"] = self.label_map[class_index]
         return d
