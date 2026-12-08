@@ -7,15 +7,13 @@ main nnQC diffusion model.
 
 Core idea: operate on the Signed Distance Transform (SDT) of the mask, add
 smooth Gaussian-filtered perturbations, and re-threshold. This guarantees
-smooth, organic boundaries that mimic real segmentation-model failures -
-NOT the rectangular / axis-aligned holes produced by the old
-`corrupt_ohe_masks`.
+smooth, organic boundaries that mimic real segmentation-model failures,
+rather than rectangular, axis-aligned holes.
 
 Public API:
     corrupt_ohe_masks_v2(ohe_masks, corruption_prob=1.0, config=None)
-        Drop-in replacement for `corruptions_v1.corrupt_ohe_masks`. Takes a one-hot
-        tensor [B, C, H, W] and returns a corrupted one-hot tensor of the
-        same shape, device and dtype.
+        Takes a one-hot tensor [B, C, H, W] and returns a corrupted one-hot
+        tensor of the same shape, device and dtype.
 """
 
 import random
@@ -299,7 +297,7 @@ def corrupt_binary_2d(mask, config=None):
 
 
 # ---------------------------------------------------------------------------
-# Public wrapper - multi-class one-hot, drop-in for corruptions_v1.corrupt_ohe_masks
+# Public wrapper - multi-class one-hot
 # ---------------------------------------------------------------------------
 
 def corrupt_ohe_masks_v2(ohe_masks, corruption_prob=1.0, config=None):
@@ -308,8 +306,7 @@ def corrupt_ohe_masks_v2(ohe_masks, corruption_prob=1.0, config=None):
     Operates on the recovered integer label map (argmax), corrupts each
     foreground class independently, then recombines into a single label map
     so the result is *always* a valid one-hot encoding (no overlapping
-    classes, no spurious background ties - unlike the channel-wise
-    `corrupt_ohe_masks`).
+    classes, no spurious background ties).
 
     Args:
         ohe_masks: torch.Tensor [B, C, H, W], one-hot (channel 0 = background).

@@ -76,7 +76,7 @@ class EMA:
         return self.shadow
 
 
-def KL_loss(z_mu, z_sigma):
+def _kl_loss(z_mu, z_sigma):
     kl_loss = 0.5 * torch.sum(
         z_mu.pow(2) + z_sigma.pow(2) - torch.log(z_sigma.pow(2)) - 1,
         dim=list(range(1, len(z_sigma.shape))),
@@ -350,7 +350,7 @@ def _run_autoencoder(cfg, *, gpus, device, seed):
             optimizer_g.zero_grad(set_to_none=True)
             reconstruction, z_mu, z_sigma = autoencoder(images)
             recons_loss = intensity_loss(reconstruction, images)
-            kl_loss = KL_loss(z_mu, z_sigma)
+            kl_loss = _kl_loss(z_mu, z_sigma)
             if cfg.num_classes > 1:
                 p_loss = loss_perceptual(
                     F.softmax(reconstruction, dim=1).argmax(1, keepdim=True).float(),
@@ -402,7 +402,7 @@ def _run_autoencoder(cfg, *, gpus, device, seed):
                         )
                     else:
                         p_loss = loss_perceptual((torch.sigmoid(reconstruction) > 0.5).float(), images.float())
-                    rl += kl_weight * KL_loss(z_mu, z_sigma) + perceptual_weight * p_loss
+                    rl += kl_weight * _kl_loss(z_mu, z_sigma) + perceptual_weight * p_loss
                 val_loss += rl.item()
             val_loss /= step + 1
 
