@@ -1,0 +1,57 @@
+"""nnQC - segmentation quality control with a 2D latent diffusion model.
+
+A trained nnQC model reconstructs a *correct* segmentation mask from a
+*corrupted* one, conditioned on the underlying CT/MR scan. The Dice between the
+input mask and the reconstruction is the QC signal.
+
+Quick start::
+
+    from monai.apps import nnqc
+    nnqc.train_autoencoder(task="prostate", epochs=500, lr=5e-5)
+    nnqc.train_diffusion(task="prostate", epochs=4000, lr=2.5e-5,
+                         scheduler="cosine", warmup_dice_epochs=100)
+    nnqc.evaluate(task="prostate", num_steps=5)
+"""
+from __future__ import annotations
+
+from importlib import import_module
+from typing import TYPE_CHECKING
+
+__version__ = "0.1.0"
+
+# Lightweight, torch-free helpers are safe to import eagerly.
+from monai.apps.nnqc.config import available_tasks, resolve_config
+
+# Heavy entry points (pull in torch/monai) are loaded lazily on first access.
+_LAZY = {
+    "train_autoencoder": ("monai.apps.nnqc.train", "train_autoencoder"),
+    "train_diffusion": ("monai.apps.nnqc.train", "train_diffusion"),
+    "evaluate": ("monai.apps.nnqc.evaluate", "evaluate"),
+    "check": ("monai.apps.nnqc.infer", "check"),
+    "QCResult": ("monai.apps.nnqc.infer", "QCResult"),
+    "download_weights": ("monai.apps.nnqc.hub", "download_weights"),
+    "Metric": ("monai.apps.nnqc.metrics", "Metric"),
+    "DiceMetric": ("monai.apps.nnqc.metrics", "DiceMetric"),
+    "IoUMetric": ("monai.apps.nnqc.metrics", "IoUMetric"),
+    "FunctionMetric": ("monai.apps.nnqc.metrics", "FunctionMetric"),
+}
+
+__all__ = ["__version__", "available_tasks", "resolve_config", *_LAZY]
+
+if TYPE_CHECKING:  # for type checkers / IDEs only
+    from monai.apps.nnqc.evaluate import evaluate
+    from monai.apps.nnqc.hub import download_weights
+    from monai.apps.nnqc.infer import QCResult, check
+    from monai.apps.nnqc.metrics import DiceMetric, FunctionMetric, IoUMetric, Metric
+    from monai.apps.nnqc.train import train_autoencoder, train_diffusion
+
+
+def __getattr__(name: str):
+    if name in _LAZY:
+        module_name, attr = _LAZY[name]
+        return getattr(import_module(module_name), attr)
+    raise AttributeError(f"module 'monai.apps.nnqc' has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted(__all__)
